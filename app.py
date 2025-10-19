@@ -1,24 +1,42 @@
 from flask import Flask, request, jsonify, send_from_directory
-import RPi.GPIO as GPIO
+from flask_cors import CORS
 import time
 import os
 
+# 嘗試導入GPIO，如果失敗則使用模擬模式
+try:
+    import RPi.GPIO as GPIO
+    GPIO_AVAILABLE = True
+except ImportError:
+    GPIO_AVAILABLE = False
+    print("GPIO not available, running in simulation mode")
+
 app = Flask(__name__, static_folder='frontend/dist', static_url_path='')
+CORS(app)  # 啟用CORS支持
 
 # === GPIO 初始化 ===
-GPIO.setmode(GPIO.BCM)
-SERVO_PIN = 19
-LED_PIN = 18
-
-GPIO.setup(SERVO_PIN, GPIO.OUT)
-GPIO.setup(LED_PIN, GPIO.OUT)
-
-servo = GPIO.PWM(SERVO_PIN, 50)  # 50Hz for SG90
-led = GPIO.PWM(LED_PIN, 1000)    # 1kHz for LED
-servo.start(0)
-led.start(0)
+if GPIO_AVAILABLE:
+    GPIO.setmode(GPIO.BCM)
+    SERVO_PIN = 19
+    LED_PIN = 18
+    
+    GPIO.setup(SERVO_PIN, GPIO.OUT)
+    GPIO.setup(LED_PIN, GPIO.OUT)
+    
+    servo = GPIO.PWM(SERVO_PIN, 50)  # 50Hz for SG90
+    led = GPIO.PWM(LED_PIN, 1000)    # 1kHz for LED
+    servo.start(0)
+    led.start(0)
+else:
+    # 模擬模式
+    servo = None
+    led = None
 
 def set_servo_angle(angle):
+    if not GPIO_AVAILABLE:
+        print(f"Simulation: Setting servo angle to {angle}°")
+        return
+    
     duty = 2 + (angle / 18)
     GPIO.output(SERVO_PIN, True)
     servo.ChangeDutyCycle(duty)
@@ -32,17 +50,35 @@ def index():
 
 @app.route('/servo', methods=['POST'])
 def control_servo():
-    data = request.get_json()
-    angle = float(data.get('angle', 0))
-    set_servo_angle(angle)
-    return jsonify({'status': 'ok', 'angle': angle})
+    try:
+        data = request.get_json()
+        angle = float(data.get('angle', 0))
+        
+        # 限制角度範圍
+        angle = max(0, min(180, angle))
+        
+        set_servo_angle(angle)
+        return jsonify({'status': 'ok', 'angle': angle})
+    except Exception as e:
+        return jsonify({'status': 'error', 'message': str(e)}), 400
 
 @app.route('/led', methods=['POST'])
 def control_led():
-    data = request.get_json()
-    brightness = float(data.get('brightness', 0))
-    led.ChangeDutyCycle(brightness)
-    return jsonify({'status': 'ok', 'brightness': brightness})
+    try:
+        data = request.get_json()
+        brightness = float(data.get('brightness', 0))
+        
+        # 限制亮度範圍
+        brightness = max(0, min(100, brightness))
+        
+        if GPIO_AVAILABLE:
+            led.ChangeDutyCycle(brightness)
+        else:
+            print(f"Simulation: Setting LED brightness to {brightness}%")
+            
+        return jsonify({'status': 'ok', 'brightness': brightness})
+    except Exception as e:
+        return jsonify({'status': 'error', 'message': str(e)}), 400
 
 @app.route('/<path:path>')
 def static_proxy(path):
@@ -52,6 +88,8 @@ if __name__ == '__main__':
     try:
         app.run(host='0.0.0.0', port=5000, debug=True)
     except KeyboardInterrupt:
-        servo.stop()
-        led.stop()
-        GPIO.cleanup()
+        if GPIO_AVAILABLE:
+            servo.stop()
+            led.stop()
+            GPIO.cleanup()
+        print("Server stopped")
