@@ -145,20 +145,24 @@ const ledStatus = ref('disconnected')
 // 防抖動處理
 const { debounced: debouncedServoChange } = useDebounce(async (angle: number) => {
   try {
+    console.log(`🎯 嘗試設置舵機角度: ${angle}°`)
     await servoApi.setAngle(angle)
     servoStatus.value = 'connected'
+    console.log(`✅ 舵機角度設置成功: ${angle}°`)
   } catch (error) {
-    console.error('舵機控制失敗:', error)
+    console.error('❌ 舵機控制失敗:', error)
     servoStatus.value = 'disconnected'
   }
 }, 300)
 
 const { debounced: debouncedLedChange } = useDebounce(async (brightness: number) => {
   try {
+    console.log(`💡 嘗試設置LED亮度: ${brightness}%`)
     await ledApi.setBrightness(brightness)
     ledStatus.value = 'connected'
+    console.log(`✅ LED亮度設置成功: ${brightness}%`)
   } catch (error) {
-    console.error('LED控制失敗:', error)
+    console.error('❌ LED控制失敗:', error)
     ledStatus.value = 'disconnected'
   }
 }, 300)
@@ -183,7 +187,34 @@ const setLedBrightness = (brightness: number) => {
   debouncedLedChange(brightness)
 }
 
+// 測試連接
+const testConnection = async () => {
+  console.log('🔍 測試後端連接...')
+  try {
+    // 嘗試一個簡單的請求來測試連接
+    await servoApi.setAngle(90)
+    console.log('✅ 後端連接正常')
+  } catch (error) {
+    console.error('❌ 後端連接失敗:', error)
+    console.log('💡 請確保後端服務器正在運行: python app.py')
+  }
+}
+
 onMounted(() => {
+  console.log('🚀 IoT 控制面板已加載')
+  
+  // 動態獲取 API URL
+  const hostname = window.location.hostname
+  const apiUrl = hostname !== 'localhost' && hostname !== '127.0.0.1' 
+    ? `${window.location.protocol}//${hostname}:5000`
+    : 'http://localhost:5000'
+  
+  console.log(`🌐 API 基礎 URL: ${apiUrl}`)
+  console.log(`📍 當前訪問地址: ${window.location.href}`)
+  
+  // 測試連接
+  testConnection()
+  
   // 初始化時設置默認值
   debouncedServoChange(servoAngle.value)
   debouncedLedChange(ledBrightness.value)
