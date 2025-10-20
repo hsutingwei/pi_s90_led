@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc -b && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "dev:pi": "vite --config vite-raspberry-pi.config.ts",
+    "build:pi": "vue-tsc -b && vite build --config vite-raspberry-pi.config.ts",
+    "preview:pi": "vite preview --host --port 5173"
   },
   "dependencies": {
     "vue": "^3.5.22",
