@@ -174,6 +174,7 @@
 import { ref, onMounted } from 'vue'
 import { useThrottle } from './composables/useThrottle'
 import { servoApi, ledApi } from './api/deviceApi'
+import { emitWithAck } from './api/socket'
 
 // 響應式數據
 const servoAngle = ref(90)
@@ -253,6 +254,16 @@ onMounted(() => {
   
   // 測試連接
   testConnection()
+
+  // 查詢硬體狀態（不動作）
+  emitWithAck('status:get', {})
+    .then((res: any) => {
+      servoStatus.value = res?.servoConfigured ? 'connected' : 'disconnected'
+      ledStatus.value = res?.ledConfigured ? 'connected' : 'disconnected'
+    })
+    .catch((err: any) => {
+      console.error('狀態查詢失敗:', err)
+    })
   
   // 初始化時設置默認值
   throttledServoChange(servoAngle.value)

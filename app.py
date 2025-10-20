@@ -69,6 +69,32 @@ def handle_led_set_brightness(data):
     except Exception as e:
         return {'status': 'error', 'message': str(e)}
 
+@socketio.on('status:get')
+def handle_status_get(_data=None):
+    try:
+        gpio_available = GPIO_AVAILABLE
+        servo_configured = False
+        led_configured = False
+        if GPIO_AVAILABLE:
+            try:
+                servo_configured = GPIO.gpio_function(SERVO_PIN) == GPIO.OUT
+            except Exception:
+                servo_configured = False
+            try:
+                led_configured = GPIO.gpio_function(LED_PIN) == GPIO.OUT
+            except Exception:
+                led_configured = False
+        return {
+            'status': 'ok',
+            'gpioAvailable': gpio_available,
+            'servoPin': 19,
+            'ledPin': 18,
+            'servoConfigured': servo_configured,
+            'ledConfigured': led_configured,
+        }
+    except Exception as e:
+        return {'status': 'error', 'message': str(e)}
+
 @socketio.on('connect')
 def handle_connect():
     print('Socket.IO client connected')
