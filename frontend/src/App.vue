@@ -46,7 +46,10 @@
         </div>
 
         <div class="p-8 space-y-8">
-          <div class="bg-slate-800/50 rounded-2xl p-6 border border-slate-700">
+          <div class="relative bg-slate-800/50 rounded-2xl p-6 border border-slate-700">
+            <div v-if="lockedServoByOther" class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm rounded-2xl flex items-center justify-center text-slate-200 text-sm">
+              其他使用者正在調整 S90
+            </div>
             <div class="flex items-center gap-3 mb-4">
               <div class="bg-blue-600 rounded-full w-8 h-8 flex items-center justify-center">
                 <div class="w-3 h-3 rounded-full bg-white"></div>
@@ -69,7 +72,7 @@
                 min="0"
                 max="180"
                 step="1"
-                :disabled="isLockedByOther"
+                :disabled="lockedServoByOther"
                 @input="onServoChange"
                 class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer slider"
               />
@@ -83,21 +86,21 @@
             <div class="grid grid-cols-3 gap-2 mt-4">
               <button
                 @click="setServoAngle(0)"
-                :disabled="isLockedByOther"
+                :disabled="lockedServoByOther"
                 class="bg-slate-700 hover:bg-slate-600 text-white py-2 px-3 rounded-lg transition-colors"
               >
                 0°
               </button>
               <button
                 @click="setServoAngle(90)"
-                :disabled="isLockedByOther"
+                :disabled="lockedServoByOther"
                 class="bg-slate-700 hover:bg-slate-600 text-white py-2 px-3 rounded-lg transition-colors"
               >
                 90°
               </button>
               <button
                 @click="setServoAngle(180)"
-                :disabled="isLockedByOther"
+                :disabled="lockedServoByOther"
                 class="bg-slate-700 hover:bg-slate-600 text-white py-2 px-3 rounded-lg transition-colors"
               >
                 180°
@@ -105,7 +108,10 @@
             </div>
           </div>
 
-          <div class="bg-slate-800/50 rounded-2xl p-6 border border-slate-700">
+          <div class="relative bg-slate-800/50 rounded-2xl p-6 border border-slate-700">
+            <div v-if="lockedLedByOther" class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm rounded-2xl flex items-center justify-center text-slate-200 text-sm">
+              其他使用者正在調整 LED
+            </div>
             <div class="flex items-center gap-3 mb-4">
               <div 
                 class="bg-yellow-500 rounded-full w-8 h-8 flex items-center justify-center"
@@ -131,7 +137,7 @@
                 min="0"
                 max="100"
                 step="1"
-                :disabled="isLockedByOther"
+                :disabled="lockedLedByOther"
                 @input="onLedChange"
                 class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer slider"
               />
@@ -145,21 +151,21 @@
             <div class="grid grid-cols-4 gap-2 mt-4">
               <button
                 @click="setLedBrightness(0)"
-                :disabled="isLockedByOther"
+                :disabled="lockedLedByOther"
                 class="bg-slate-700 hover:bg-slate-600 text-white py-2 px-3 rounded-lg transition-colors"
               >
                 關
               </button>
               <button
                 @click="setLedBrightness(33)"
-                :disabled="isLockedByOther"
+                :disabled="lockedLedByOther"
                 class="bg-slate-700 hover:bg-slate-600 text-white py-2 px-3 rounded-lg transition-colors"
               >
                 弱
               </button>
               <button
                 @click="setLedBrightness(66)"
-                :disabled="isLockedByOther"
+                :disabled="lockedLedByOther"
                 class="bg-slate-700 hover:bg-slate-600 text-white py-2 px-3 rounded-lg transition-colors"
               >
                 中
@@ -191,7 +197,8 @@ const servoAngle = ref(90)
 const ledBrightness = ref(50)
 const servoStatus = ref('disconnected')
 const ledStatus = ref('disconnected')
-const isLockedByOther = ref(false)
+const lockedServoByOther = ref(false)
+const lockedLedByOther = ref(false)
 const clientId = uuidv4()
 
 // 節流處理
@@ -199,7 +206,7 @@ const { throttled: throttledServoChange } = useThrottle(async (angle: number) =>
   try {
     console.log(`嘗試設置舵機角度: ${angle}°`)
     const res = await servoApi.setAngle(angle, clientId)
-    if ((res as any)?.status === 'locked') {
+    if ((res as any)?.status === 'locked' && (res as any)?.kind === 'servo') {
       console.log('被鎖定，無法操作')
       return
     }
@@ -215,7 +222,7 @@ const { throttled: throttledLedChange } = useThrottle(async (brightness: number)
   try {
     console.log(`嘗試設置LED亮度: ${brightness}%`)
     const res = await ledApi.setBrightness(brightness, clientId)
-    if ((res as any)?.status === 'locked') {
+    if ((res as any)?.status === 'locked' && (res as any)?.kind === 'led') {
       console.log('被鎖定，無法操作')
       return
     }
@@ -282,9 +289,12 @@ onMounted(() => {
       ledStatus.value = res?.ledConfigured ? 'connected' : 'disconnected'
       if (typeof res?.angle === 'number') servoAngle.value = Math.round(res.angle)
       if (typeof res?.brightness === 'number') ledBrightness.value = Math.round(res.brightness)
-      const lockActive = res?.lock?.active
-      const lockedByOther = lockActive && res?.lock?.owner && res.lock.owner !== clientId
-      isLockedByOther.value = !!lockedByOther
+      const servoLockActive = res?.lock?.servo?.active
+      const servoLockedByOther = servoLockActive && res?.lock?.servo?.owner && res.lock.servo.owner !== clientId
+      lockedServoByOther.value = !!servoLockedByOther
+      const ledLockActive = res?.lock?.led?.active
+      const ledLockedByOther = ledLockActive && res?.lock?.led?.owner && res.lock.led.owner !== clientId
+      lockedLedByOther.value = !!ledLockedByOther
     })
     .catch((err: any) => {
       console.error('狀態查詢失敗:', err)
@@ -298,9 +308,12 @@ onMounted(() => {
   onStateUpdate((state: any) => {
     if (typeof state?.angle === 'number') servoAngle.value = Math.round(state.angle)
     if (typeof state?.brightness === 'number') ledBrightness.value = Math.round(state.brightness)
-    const lockActiveU = state?.lock?.active
-    const lockedByOtherU = lockActiveU && state?.lock?.owner && state.lock.owner !== clientId
-    isLockedByOther.value = !!lockedByOtherU
+    const servoActive = state?.lock?.servo?.active
+    const servoLockedOther = servoActive && state?.lock?.servo?.owner && state.lock.servo.owner !== clientId
+    lockedServoByOther.value = !!servoLockedOther
+    const ledActive = state?.lock?.led?.active
+    const ledLockedOther = ledActive && state?.lock?.led?.owner && state.lock.led.owner !== clientId
+    lockedLedByOther.value = !!ledLockedOther
   })
 })
 </script>

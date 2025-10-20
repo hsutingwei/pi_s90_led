@@ -41,9 +41,16 @@ CURRENT_STATE = {
     'brightness': 50.0,
 }
 
+# 針對 servo 與 led 分別鎖定
 LOCK = {
-    'owner': None,        # clientId
-    'expires_at': 0.0,    # monotonic seconds
+    'servo': {
+        'owner': None,
+        'expires_at': 0.0,
+    },
+    'led': {
+        'owner': None,
+        'expires_at': 0.0,
+    }
 }
 
 LOCK_TTL_SECONDS = 2.0
@@ -51,29 +58,40 @@ LOCK_TTL_SECONDS = 2.0
 def _now():
     return time.monotonic()
 
-def _lock_active():
-    return LOCK['owner'] is not None and _now() < LOCK['expires_at']
+def _lock_active(kind: str) -> bool:
+    lock = LOCK.get(kind, {})
+    return lock.get('owner') is not None and _now() < lock.get('expires_at', 0.0)
 
-def _try_acquire_or_renew(client_id: str) -> bool:
-    if not _lock_active() or LOCK['owner'] == client_id:
-        LOCK['owner'] = client_id
-        LOCK['expires_at'] = _now() + LOCK_TTL_SECONDS
+def _try_acquire_or_renew(kind: str, client_id: str) -> bool:
+    if kind not in LOCK:
+        return False
+    lock = LOCK[kind]
+    if not _lock_active(kind) or lock['owner'] == client_id:
+        lock['owner'] = client_id
+        lock['expires_at'] = _now() + LOCK_TTL_SECONDS
         return True
     return False
 
-def _release_if_owner(client_id: str):
-    if LOCK['owner'] == client_id:
-        LOCK['owner'] = None
-        LOCK['expires_at'] = 0.0
+def _release_if_owner(kind: str, client_id: str):
+    if kind in LOCK and LOCK[kind]['owner'] == client_id:
+        LOCK[kind]['owner'] = None
+        LOCK[kind]['expires_at'] = 0.0
 
 def _broadcast_state():
     socketio.emit('state:update', {
         'angle': CURRENT_STATE['angle'],
         'brightness': CURRENT_STATE['brightness'],
         'lock': {
-            'owner': LOCK['owner'],
-            'active': _lock_active(),
-            'expiresAt': LOCK['expires_at'],
+            'servo': {
+                'owner': LOCK['servo']['owner'],
+                'active': _lock_active('servo'),
+                'expiresAt': LOCK['servo']['expires_at'],
+            },
+            'led': {
+                'owner': LOCK['led']['owner'],
+                'active': _lock_active('led'),
+                'expiresAt': LOCK['led']['expires_at'],
+            }
         }
     })
 
@@ -82,9 +100,16 @@ def _current_state_payload():
         'angle': CURRENT_STATE['angle'],
         'brightness': CURRENT_STATE['brightness'],
         'lock': {
-            'owner': LOCK['owner'],
-            'active': _lock_active(),
-            'expiresAt': LOCK['expires_at'],
+            'servo': {
+                'owner': LOCK['servo']['owner'],
+                'active': _lock_active('servo'),
+                'expiresAt': LOCK['servo']['expires_at'],
+            },
+            'led': {
+                'owner': LOCK['led']['owner'],
+                'active': _lock_active('led'),
+                'expiresAt': LOCK['led']['expires_at'],
+            }
         }
     }
 
@@ -105,8 +130,8 @@ def handle_servo_set_angle(data):
     try:
         angle = float(data.get('angle', 0))
         client_id = str(data.get('clientId') or '')
-        if not _try_acquire_or_renew(client_id):
-            return {'status': 'locked', 'lockedBy': LOCK['owner']}
+        if not _try_acquire_or_renew('servo', client_id):
+            return {'status': 'locked', 'lockedBy': LOCK['servo']['owner'], 'kind': 'servo'}
         angle = max(0, min(180, angle))
         set_servo_angle(angle)
         CURRENT_STATE['angle'] = angle
@@ -120,8 +145,8 @@ def handle_led_set_brightness(data):
     try:
         brightness = float(data.get('brightness', 0))
         client_id = str(data.get('clientId') or '')
-        if not _try_acquire_or_renew(client_id):
-            return {'status': 'locked', 'lockedBy': LOCK['owner']}
+        if not _try_acquire_or_renew('led', client_id):
+            return {'status': 'locked', 'lockedBy': LOCK['led']['owner'], 'kind': 'led'}
         brightness = max(0, min(100, brightness))
         if GPIO_AVAILABLE:
             led.ChangeDutyCycle(brightness)
@@ -158,9 +183,16 @@ def handle_status_get(_data=None):
             'angle': CURRENT_STATE['angle'],
             'brightness': CURRENT_STATE['brightness'],
             'lock': {
-                'owner': LOCK['owner'],
-                'active': _lock_active(),
-                'expiresAt': LOCK['expires_at'],
+                'servo': {
+                    'owner': LOCK['servo']['owner'],
+                    'active': _lock_active('servo'),
+                    'expiresAt': LOCK['servo']['expires_at'],
+                },
+                'led': {
+                    'owner': LOCK['led']['owner'],
+                    'active': _lock_active('led'),
+                    'expiresAt': LOCK['led']['expires_at'],
+                }
             }
         }
         return state
@@ -171,7 +203,9 @@ def handle_status_get(_data=None):
 def handle_lock_release(data):
     try:
         client_id = str(data.get('clientId') or '')
-        _release_if_owner(client_id)
+        kind = str(data.get('kind') or '')  # 'servo' or 'led'
+        if kind in ('servo', 'led'):
+            _release_if_owner(kind, client_id)
         _broadcast_state()
         return {'status': 'ok'}
     except Exception as e:
@@ -191,12 +225,14 @@ def handle_disconnect():
 
 # 背景任務：當鎖狀態變化時廣播
 def _lock_watcher():
-    last_active = _lock_active()
+    last_servo = _lock_active('servo')
+    last_led = _lock_active('led')
     while True:
         time.sleep(0.5)
-        active = _lock_active()
-        if active != last_active:
-            last_active = active
+        cur_servo = _lock_active('servo')
+        cur_led = _lock_active('led')
+        if cur_servo != last_servo or cur_led != last_led:
+            last_servo, last_led = cur_servo, cur_led
             _broadcast_state()
 
 socketio.start_background_task(_lock_watcher)
