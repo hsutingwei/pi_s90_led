@@ -34,6 +34,48 @@ else:
     servo = None
     led = None
 
+# === 共享狀態與操作鎖 ===
+CURRENT_STATE = {
+    'angle': 90.0,
+    'brightness': 50.0,
+}
+
+LOCK = {
+    'owner': None,        # clientId
+    'expires_at': 0.0,    # monotonic seconds
+}
+
+LOCK_TTL_SECONDS = 2.0
+
+def _now():
+    return time.monotonic()
+
+def _lock_active():
+    return LOCK['owner'] is not None and _now() < LOCK['expires_at']
+
+def _try_acquire_or_renew(client_id: str) -> bool:
+    if not _lock_active() or LOCK['owner'] == client_id:
+        LOCK['owner'] = client_id
+        LOCK['expires_at'] = _now() + LOCK_TTL_SECONDS
+        return True
+    return False
+
+def _release_if_owner(client_id: str):
+    if LOCK['owner'] == client_id:
+        LOCK['owner'] = None
+        LOCK['expires_at'] = 0.0
+
+def _broadcast_state():
+    socketio.emit('state:update', {
+        'angle': CURRENT_STATE['angle'],
+        'brightness': CURRENT_STATE['brightness'],
+        'lock': {
+            'owner': LOCK['owner'],
+            'active': _lock_active(),
+            'expiresAt': LOCK['expires_at'],
+        }
+    })
+
 def set_servo_angle(angle):
     if not GPIO_AVAILABLE:
         print(f"Simulation: Setting servo angle to {angle}°")
@@ -50,8 +92,13 @@ def set_servo_angle(angle):
 def handle_servo_set_angle(data):
     try:
         angle = float(data.get('angle', 0))
+        client_id = str(data.get('clientId') or '')
+        if not _try_acquire_or_renew(client_id):
+            return {'status': 'locked', 'lockedBy': LOCK['owner']}
         angle = max(0, min(180, angle))
         set_servo_angle(angle)
+        CURRENT_STATE['angle'] = angle
+        _broadcast_state()
         return {'status': 'ok', 'angle': angle}
     except Exception as e:
         return {'status': 'error', 'message': str(e)}
@@ -60,11 +107,16 @@ def handle_servo_set_angle(data):
 def handle_led_set_brightness(data):
     try:
         brightness = float(data.get('brightness', 0))
+        client_id = str(data.get('clientId') or '')
+        if not _try_acquire_or_renew(client_id):
+            return {'status': 'locked', 'lockedBy': LOCK['owner']}
         brightness = max(0, min(100, brightness))
         if GPIO_AVAILABLE:
             led.ChangeDutyCycle(brightness)
         else:
             print(f"Simulation: Setting LED brightness to {brightness}%")
+        CURRENT_STATE['brightness'] = brightness
+        _broadcast_state()
         return {'status': 'ok', 'brightness': brightness}
     except Exception as e:
         return {'status': 'error', 'message': str(e)}
@@ -84,14 +136,32 @@ def handle_status_get(_data=None):
                 led_configured = GPIO.gpio_function(LED_PIN) == GPIO.OUT
             except Exception:
                 led_configured = False
-        return {
+        state = {
             'status': 'ok',
             'gpioAvailable': gpio_available,
             'servoPin': 19,
             'ledPin': 18,
             'servoConfigured': servo_configured,
             'ledConfigured': led_configured,
+            'angle': CURRENT_STATE['angle'],
+            'brightness': CURRENT_STATE['brightness'],
+            'lock': {
+                'owner': LOCK['owner'],
+                'active': _lock_active(),
+                'expiresAt': LOCK['expires_at'],
+            }
         }
+        return state
+    except Exception as e:
+        return {'status': 'error', 'message': str(e)}
+
+@socketio.on('lock:release')
+def handle_lock_release(data):
+    try:
+        client_id = str(data.get('clientId') or '')
+        _release_if_owner(client_id)
+        _broadcast_state()
+        return {'status': 'ok'}
     except Exception as e:
         return {'status': 'error', 'message': str(e)}
 

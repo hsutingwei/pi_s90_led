@@ -11,13 +11,13 @@ export interface LedResponse {
 }
 
 export const servoApi = {
-  async setAngle(angle: number): Promise<ServoResponse> {
-    return await emitWithAck<{ angle: number }, ServoResponse>('servo:setAngle', { angle })
+  async setAngle(angle: number, clientId?: string): Promise<ServoResponse> {
+    return await emitWithAck<{ angle: number, clientId?: string }, ServoResponse>('servo:setAngle', { angle, clientId })
   }
 }
 
 export const ledApi = {
-  async setBrightness(brightness: number): Promise<LedResponse> {
-    return await emitWithAck<{ brightness: number }, LedResponse>('led:setBrightness', { brightness })
+  async setBrightness(brightness: number, clientId?: string): Promise<LedResponse> {
+    return await emitWithAck<{ brightness: number, clientId?: string }, LedResponse>('led:setBrightness', { brightness, clientId })
   }
 }

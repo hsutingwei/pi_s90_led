@@ -69,6 +69,7 @@
                 min="0"
                 max="180"
                 step="1"
+                :disabled="isLockedByOther"
                 @input="onServoChange"
                 class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer slider"
               />
@@ -82,18 +83,21 @@
             <div class="grid grid-cols-3 gap-2 mt-4">
               <button
                 @click="setServoAngle(0)"
+                :disabled="isLockedByOther"
                 class="bg-slate-700 hover:bg-slate-600 text-white py-2 px-3 rounded-lg transition-colors"
               >
                 0°
               </button>
               <button
                 @click="setServoAngle(90)"
+                :disabled="isLockedByOther"
                 class="bg-slate-700 hover:bg-slate-600 text-white py-2 px-3 rounded-lg transition-colors"
               >
                 90°
               </button>
               <button
                 @click="setServoAngle(180)"
+                :disabled="isLockedByOther"
                 class="bg-slate-700 hover:bg-slate-600 text-white py-2 px-3 rounded-lg transition-colors"
               >
                 180°
@@ -127,6 +131,7 @@
                 min="0"
                 max="100"
                 step="1"
+                :disabled="isLockedByOther"
                 @input="onLedChange"
                 class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer slider"
               />
@@ -140,24 +145,28 @@
             <div class="grid grid-cols-4 gap-2 mt-4">
               <button
                 @click="setLedBrightness(0)"
+                :disabled="isLockedByOther"
                 class="bg-slate-700 hover:bg-slate-600 text-white py-2 px-3 rounded-lg transition-colors"
               >
                 關
               </button>
               <button
                 @click="setLedBrightness(33)"
+                :disabled="isLockedByOther"
                 class="bg-slate-700 hover:bg-slate-600 text-white py-2 px-3 rounded-lg transition-colors"
               >
                 弱
               </button>
               <button
                 @click="setLedBrightness(66)"
+                :disabled="isLockedByOther"
                 class="bg-slate-700 hover:bg-slate-600 text-white py-2 px-3 rounded-lg transition-colors"
               >
                 中
               </button>
               <button
                 @click="setLedBrightness(100)"
+                :disabled="isLockedByOther"
                 class="bg-slate-700 hover:bg-slate-600 text-white py-2 px-3 rounded-lg transition-colors"
               >
                 強
@@ -174,19 +183,26 @@
 import { ref, onMounted } from 'vue'
 import { useThrottle } from './composables/useThrottle'
 import { servoApi, ledApi } from './api/deviceApi'
-import { emitWithAck } from './api/socket'
+import { emitWithAck, onStateUpdate } from './api/socket'
+import { v4 as uuidv4 } from 'uuid'
 
 // 響應式數據
 const servoAngle = ref(90)
 const ledBrightness = ref(50)
 const servoStatus = ref('disconnected')
 const ledStatus = ref('disconnected')
+const isLockedByOther = ref(false)
+const clientId = uuidv4()
 
 // 節流處理
 const { throttled: throttledServoChange } = useThrottle(async (angle: number) => {
   try {
     console.log(`嘗試設置舵機角度: ${angle}°`)
-    await servoApi.setAngle(angle)
+    const res = await servoApi.setAngle(angle, clientId)
+    if ((res as any)?.status === 'locked') {
+      console.log('被鎖定，無法操作')
+      return
+    }
     servoStatus.value = 'connected'
     console.log(`舵機角度設置成功: ${angle}°`)
   } catch (error) {
@@ -198,7 +214,11 @@ const { throttled: throttledServoChange } = useThrottle(async (angle: number) =>
 const { throttled: throttledLedChange } = useThrottle(async (brightness: number) => {
   try {
     console.log(`嘗試設置LED亮度: ${brightness}%`)
-    await ledApi.setBrightness(brightness)
+    const res = await ledApi.setBrightness(brightness, clientId)
+    if ((res as any)?.status === 'locked') {
+      console.log('被鎖定，無法操作')
+      return
+    }
     ledStatus.value = 'connected'
     console.log(`LED亮度設置成功: ${brightness}%`)
   } catch (error) {
@@ -253,13 +273,18 @@ onMounted(() => {
   console.log(`當前訪問地址: ${window.location.href}`)
   
   // 測試連接
-  testConnection()
+  // testConnection()
 
   // 查詢硬體狀態（不動作）
   emitWithAck('status:get', {})
     .then((res: any) => {
       servoStatus.value = res?.servoConfigured ? 'connected' : 'disconnected'
       ledStatus.value = res?.ledConfigured ? 'connected' : 'disconnected'
+      if (typeof res?.angle === 'number') servoAngle.value = Math.round(res.angle)
+      if (typeof res?.brightness === 'number') ledBrightness.value = Math.round(res.brightness)
+      const lockActive = res?.lock?.active
+      const lockedByOther = lockActive && res?.lock?.owner && res.lock.owner !== clientId
+      isLockedByOther.value = !!lockedByOther
     })
     .catch((err: any) => {
       console.error('狀態查詢失敗:', err)
@@ -268,6 +293,15 @@ onMounted(() => {
   // 初始化時設置默認值
   throttledServoChange(servoAngle.value)
   throttledLedChange(ledBrightness.value)
+
+  // 監聽狀態更新
+  onStateUpdate((state: any) => {
+    if (typeof state?.angle === 'number') servoAngle.value = Math.round(state.angle)
+    if (typeof state?.brightness === 'number') ledBrightness.value = Math.round(state.brightness)
+    const lockActiveU = state?.lock?.active
+    const lockedByOtherU = lockActiveU && state?.lock?.owner && state.lock.owner !== clientId
+    isLockedByOther.value = !!lockedByOtherU
+  })
 })
 </script>
 

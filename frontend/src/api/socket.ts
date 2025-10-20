@@ -35,4 +35,9 @@ export async function emitWithAck<TReq extends object, TRes = any>(
   })
 }
 
+export function onStateUpdate(handler: (data: any) => void) {
+  socket.on('state:update', handler)
+}
+
+
 
