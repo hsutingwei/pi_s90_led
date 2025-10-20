@@ -1,129 +1,177 @@
 <template>
-  <div class="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
-    <div class="container mx-auto px-4 py-8">
-      <h1 class="text-4xl font-bold text-center text-gray-800 mb-8">
-        IoT 設備控制面板
-      </h1>
-      
-      <div class="max-w-4xl mx-auto">
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-          <!-- 舵機控制 -->
-          <div class="bg-white rounded-xl shadow-lg p-6">
-            <h2 class="text-2xl font-semibold text-gray-700 mb-6 flex items-center">
-              <span class="w-3 h-3 bg-blue-500 rounded-full mr-3"></span>
-              SG90 舵機控制
-            </h2>
-            
-            <div class="space-y-4">
-              <div>
-                <label class="block text-sm font-medium text-gray-600 mb-2">
-                  角度: {{ servoAngle }}°
-                </label>
-                <input
-                  v-model="servoAngle"
-                  type="range"
-                  min="0"
-                  max="180"
-                  step="1"
-                  @input="onServoChange"
-                  class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer slider"
-                />
-                <div class="flex justify-between text-xs text-gray-500 mt-1">
-                  <span>0°</span>
-                  <span>90°</span>
-                  <span>180°</span>
-                </div>
-              </div>
-              
-              <div class="flex space-x-2">
-                <button
-                  @click="setServoAngle(0)"
-                  class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
-                >
-                  重置
-                </button>
-                <button
-                  @click="setServoAngle(90)"
-                  class="px-4 py-2 bg-blue-200 text-blue-700 rounded-lg hover:bg-blue-300 transition-colors"
-                >
-                  中位
-                </button>
-                <button
-                  @click="setServoAngle(180)"
-                  class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
-                >
-                  最大
-                </button>
-              </div>
-            </div>
+  <div class="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
+    <div class="min-h-[calc(100vh-200px)] flex items-center justify-center p-4">
+      <div class="w-full max-w-md bg-gradient-to-b from-slate-800 to-slate-900 border border-slate-700 rounded-lg shadow-2xl">
+        <div class="bg-slate-900 rounded-t-lg p-6 border-b border-slate-700">
+          <div class="flex items-center justify-between mb-6">
+            <h2 class="text-white">裝置控制器</h2>
+            <div class="w-2.5 h-2.5 rounded-full bg-green-400"></div>
           </div>
 
-          <!-- LED控制 -->
-          <div class="bg-white rounded-xl shadow-lg p-6">
-            <h2 class="text-2xl font-semibold text-gray-700 mb-6 flex items-center">
-              <span class="w-3 h-3 bg-yellow-500 rounded-full mr-3"></span>
-              LED 亮度控制
-            </h2>
-            
-            <div class="space-y-4">
-              <div>
-                <label class="block text-sm font-medium text-gray-600 mb-2">
-                  亮度: {{ ledBrightness }}%
-                </label>
-                <input
-                  v-model="ledBrightness"
-                  type="range"
-                  min="0"
-                  max="100"
-                  step="1"
-                  @input="onLedChange"
-                  class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer slider"
-                />
-                <div class="flex justify-between text-xs text-gray-500 mt-1">
-                  <span>0%</span>
-                  <span>50%</span>
-                  <span>100%</span>
-                </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div 
+              class="bg-slate-800 rounded-lg p-3 border border-slate-700 cursor-pointer hover:bg-slate-700/60 transition-colors"
+              @click="servoStatus = servoStatus === 'connected' ? 'disconnected' : 'connected'"
+            >
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-sm text-slate-300">S90 伺服馬達</span>
+                <div :class="servoStatus === 'connected' ? 'bg-green-400' : 'bg-red-400'" class="w-2.5 h-2.5 rounded-full"></div>
               </div>
-              
-              <div class="flex space-x-2">
-                <button
-                  @click="setLedBrightness(0)"
-                  class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
-                >
-                  關閉
-                </button>
-                <button
-                  @click="setLedBrightness(50)"
-                  class="px-4 py-2 bg-yellow-200 text-yellow-700 rounded-lg hover:bg-yellow-300 transition-colors"
-                >
-                  中等
-                </button>
-                <button
-                  @click="setLedBrightness(100)"
-                  class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
-                >
-                  最亮
-                </button>
+              <span
+                :class="[
+                  'inline-block text-xs px-2 py-0.5 rounded',
+                  servoStatus === 'connected' ? 'bg-green-600 text-white' : 'bg-red-600 text-white'
+                ]"
+              >
+                {{ servoStatus === 'connected' ? '已連線' : '未連線' }}
+              </span>
+            </div>
+
+            <div 
+              class="bg-slate-800 rounded-lg p-3 border border-slate-700 cursor-pointer hover:bg-slate-700/60 transition-colors"
+              @click="ledStatus = ledStatus === 'connected' ? 'disconnected' : 'connected'"
+            >
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-sm text-slate-300">LED 燈組</span>
+                <div :class="ledStatus === 'connected' ? 'bg-green-400' : 'bg-red-400'" class="w-2.5 h-2.5 rounded-full"></div>
               </div>
+              <span
+                :class="[
+                  'inline-block text-xs px-2 py-0.5 rounded',
+                  ledStatus === 'connected' ? 'bg-green-600 text-white' : 'bg-red-600 text-white'
+                ]"
+              >
+                {{ ledStatus === 'connected' ? '已連線' : '未連線' }}
+              </span>
             </div>
           </div>
         </div>
 
-        <!-- 狀態顯示 -->
-        <div class="mt-8 bg-white rounded-xl shadow-lg p-6">
-          <h3 class="text-xl font-semibold text-gray-700 mb-4">連接狀態</h3>
-          <div class="flex items-center space-x-4">
-            <div class="flex items-center">
-              <div :class="servoStatus === 'connected' ? 'bg-green-500' : 'bg-red-500'" 
-                   class="w-3 h-3 rounded-full mr-2"></div>
-              <span class="text-sm text-gray-600">舵機: {{ servoStatus === 'connected' ? '已連接' : '未連接' }}</span>
+        <div class="p-8 space-y-8">
+          <div class="bg-slate-800/50 rounded-2xl p-6 border border-slate-700">
+            <div class="flex items-center gap-3 mb-4">
+              <div class="bg-blue-600 rounded-full w-8 h-8 flex items-center justify-center">
+                <div class="w-3 h-3 rounded-full bg-white"></div>
+              </div>
+              <div class="flex-1">
+                <h3 class="text-white">S90 旋轉角度</h3>
+                <p class="text-xs text-slate-400">控制伺服馬達角度</p>
+              </div>
             </div>
-            <div class="flex items-center">
-              <div :class="ledStatus === 'connected' ? 'bg-green-500' : 'bg-red-500'" 
-                   class="w-3 h-3 rounded-full mr-2"></div>
-              <span class="text-sm text-gray-600">LED: {{ ledStatus === 'connected' ? '已連接' : '未連接' }}</span>
+
+            <div class="bg-slate-900 rounded-xl p-4 mb-4 text-center border border-slate-700">
+              <div class="text-4xl text-blue-400 tabular-nums">{{ servoAngle }}°</div>
+              <div class="text-xs text-slate-500 mt-1">當前角度</div>
             </div>
+
+            <div class="px-2">
+              <input
+                v-model="servoAngle"
+                type="range"
+                min="0"
+                max="180"
+                step="1"
+                @input="onServoChange"
+                class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer slider"
+              />
+              <div class="flex justify-between mt-2 text-xs text-slate-500">
+                <span>0°</span>
+                <span>90°</span>
+                <span>180°</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 mt-4">
+              <button
+                @click="setServoAngle(0)"
+                class="bg-slate-700 hover:bg-slate-600 text-white py-2 px-3 rounded-lg transition-colors"
+              >
+                0°
+              </button>
+              <button
+                @click="setServoAngle(90)"
+                class="bg-slate-700 hover:bg-slate-600 text-white py-2 px-3 rounded-lg transition-colors"
+              >
+                90°
+              </button>
+              <button
+                @click="setServoAngle(180)"
+                class="bg-slate-700 hover:bg-slate-600 text-white py-2 px-3 rounded-lg transition-colors"
+              >
+                180°
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-slate-800/50 rounded-2xl p-6 border border-slate-700">
+            <div class="flex items-center gap-3 mb-4">
+              <div 
+                class="bg-yellow-500 rounded-full w-8 h-8 flex items-center justify-center"
+                :style="{ opacity: ledStatus === 'connected' ? ledBrightness / 100 : 0.3 }"
+              >
+                <div class="w-3 h-3 rounded-full bg-white"></div>
+              </div>
+              <div class="flex-1">
+                <h3 class="text-white">LED 亮度</h3>
+                <p class="text-xs text-slate-400">調整 LED 燈光強度</p>
+              </div>
+            </div>
+
+            <div class="bg-slate-900 rounded-xl p-4 mb-4 text-center border border-slate-700">
+              <div class="text-4xl text-yellow-400 tabular-nums">{{ ledBrightness }}%</div>
+              <div class="text-xs text-slate-500 mt-1">當前亮度</div>
+            </div>
+
+            <div class="px-2">
+              <input
+                v-model="ledBrightness"
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                @input="onLedChange"
+                class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer slider"
+              />
+              <div class="flex justify-between mt-2 text-xs text-slate-500">
+                <span>0%</span>
+                <span>50%</span>
+                <span>100%</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-4 gap-2 mt-4">
+              <button
+                @click="setLedBrightness(0)"
+                class="bg-slate-700 hover:bg-slate-600 text-white py-2 px-3 rounded-lg transition-colors"
+              >
+                關
+              </button>
+              <button
+                @click="setLedBrightness(33)"
+                class="bg-slate-700 hover:bg-slate-600 text-white py-2 px-3 rounded-lg transition-colors"
+              >
+                弱
+              </button>
+              <button
+                @click="setLedBrightness(66)"
+                class="bg-slate-700 hover:bg-slate-600 text-white py-2 px-3 rounded-lg transition-colors"
+              >
+                中
+              </button>
+              <button
+                @click="setLedBrightness(100)"
+                class="bg-slate-700 hover:bg-slate-600 text-white py-2 px-3 rounded-lg transition-colors"
+              >
+                強
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-slate-900 rounded-b-lg p-4 border-t border-slate-700">
+          <div class="flex items-center justify-between text-xs text-slate-500">
+            <span>SmartMIS v1.0</span>
+            <span>裝置控制模組</span>
           </div>
         </div>
       </div>
