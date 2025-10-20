@@ -11,7 +11,6 @@
           <div class="grid grid-cols-2 gap-4">
             <div 
               class="bg-slate-800 rounded-lg p-3 border border-slate-700 cursor-pointer hover:bg-slate-700/60 transition-colors"
-              @click="servoStatus = servoStatus === 'connected' ? 'disconnected' : 'connected'"
             >
               <div class="flex items-center justify-between mb-2">
                 <span class="text-sm text-slate-300">S90 伺服馬達</span>
@@ -29,7 +28,6 @@
 
             <div 
               class="bg-slate-800 rounded-lg p-3 border border-slate-700 cursor-pointer hover:bg-slate-700/60 transition-colors"
-              @click="ledStatus = ledStatus === 'connected' ? 'disconnected' : 'connected'"
             >
               <div class="flex items-center justify-between mb-2">
                 <span class="text-sm text-slate-300">LED 燈組</span>
