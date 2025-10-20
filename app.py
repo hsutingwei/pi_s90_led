@@ -1,6 +1,7 @@
 from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 from flask_socketio import SocketIO
+from flask import request
 import time
 import os
 
@@ -75,6 +76,17 @@ def _broadcast_state():
             'expiresAt': LOCK['expires_at'],
         }
     })
+
+def _current_state_payload():
+    return {
+        'angle': CURRENT_STATE['angle'],
+        'brightness': CURRENT_STATE['brightness'],
+        'lock': {
+            'owner': LOCK['owner'],
+            'active': _lock_active(),
+            'expiresAt': LOCK['expires_at'],
+        }
+    }
 
 def set_servo_angle(angle):
     if not GPIO_AVAILABLE:
@@ -168,10 +180,26 @@ def handle_lock_release(data):
 @socketio.on('connect')
 def handle_connect():
     print('Socket.IO client connected')
+    try:
+        socketio.emit('state:update', _current_state_payload(), to=request.sid)
+    except Exception:
+        pass
 
 @socketio.on('disconnect')
 def handle_disconnect():
     print('Socket.IO client disconnected')
+
+# 背景任務：當鎖狀態變化時廣播
+def _lock_watcher():
+    last_active = _lock_active()
+    while True:
+        time.sleep(0.5)
+        active = _lock_active()
+        if active != last_active:
+            last_active = active
+            _broadcast_state()
+
+socketio.start_background_task(_lock_watcher)
 
 @app.route('/')
 def index():
