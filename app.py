@@ -69,6 +69,14 @@ def handle_led_set_brightness(data):
     except Exception as e:
         return {'status': 'error', 'message': str(e)}
 
+@socketio.on('connect')
+def handle_connect():
+    print('Socket.IO client connected')
+
+@socketio.on('disconnect')
+def handle_disconnect():
+    print('Socket.IO client disconnected')
+
 @app.route('/')
 def index():
     return send_from_directory(app.static_folder, 'index.html')

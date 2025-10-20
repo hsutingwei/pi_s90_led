@@ -9,7 +9,12 @@ function getServerBaseUrl(): string {
 }
 
 export const socket: Socket = io(getServerBaseUrl(), {
-  transports: ['websocket', 'polling'],
+  // Force long-polling to avoid requiring eventlet/gevent on the server
+  transports: ['polling'],
+  upgrade: false,
+  reconnection: true,
+  reconnectionAttempts: 10,
+  reconnectionDelay: 500,
   autoConnect: true,
 })
 
