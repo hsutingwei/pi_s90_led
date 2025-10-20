@@ -167,13 +167,6 @@
             </div>
           </div>
         </div>
-
-        <div class="bg-slate-900 rounded-b-lg p-4 border-t border-slate-700">
-          <div class="flex items-center justify-between text-xs text-slate-500">
-            <span>SmartMIS v1.0</span>
-            <span>裝置控制模組</span>
-          </div>
-        </div>
       </div>
     </div>
   </div>
