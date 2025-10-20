@@ -174,7 +174,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { useDebounce } from './composables/useDebounce'
+import { useThrottle } from './composables/useThrottle'
 import { servoApi, ledApi } from './api/deviceApi'
 
 // 響應式數據
@@ -183,66 +183,66 @@ const ledBrightness = ref(50)
 const servoStatus = ref('disconnected')
 const ledStatus = ref('disconnected')
 
-// 防抖動處理
-const { debounced: debouncedServoChange } = useDebounce(async (angle: number) => {
+// 節流處理
+const { throttled: throttledServoChange } = useThrottle(async (angle: number) => {
   try {
-    console.log(`🎯 嘗試設置舵機角度: ${angle}°`)
+    console.log(`嘗試設置舵機角度: ${angle}°`)
     await servoApi.setAngle(angle)
     servoStatus.value = 'connected'
-    console.log(`✅ 舵機角度設置成功: ${angle}°`)
+    console.log(`舵機角度設置成功: ${angle}°`)
   } catch (error) {
-    console.error('❌ 舵機控制失敗:', error)
+    console.error('舵機控制失敗:', error)
     servoStatus.value = 'disconnected'
   }
-}, 300)
+}, 150)
 
-const { debounced: debouncedLedChange } = useDebounce(async (brightness: number) => {
+const { throttled: throttledLedChange } = useThrottle(async (brightness: number) => {
   try {
-    console.log(`💡 嘗試設置LED亮度: ${brightness}%`)
+    console.log(`嘗試設置LED亮度: ${brightness}%`)
     await ledApi.setBrightness(brightness)
     ledStatus.value = 'connected'
-    console.log(`✅ LED亮度設置成功: ${brightness}%`)
+    console.log(`LED亮度設置成功: ${brightness}%`)
   } catch (error) {
-    console.error('❌ LED控制失敗:', error)
+    console.error('LED控制失敗:', error)
     ledStatus.value = 'disconnected'
   }
-}, 300)
+}, 150)
 
 // 事件處理
 const onServoChange = () => {
-  debouncedServoChange(servoAngle.value)
+  throttledServoChange(servoAngle.value)
 }
 
 const onLedChange = () => {
-  debouncedLedChange(ledBrightness.value)
+  throttledLedChange(ledBrightness.value)
 }
 
 // 快捷設置
 const setServoAngle = (angle: number) => {
   servoAngle.value = angle
-  debouncedServoChange(angle)
+  throttledServoChange(angle)
 }
 
 const setLedBrightness = (brightness: number) => {
   ledBrightness.value = brightness
-  debouncedLedChange(brightness)
+  throttledLedChange(brightness)
 }
 
 // 測試連接
 const testConnection = async () => {
-  console.log('🔍 測試後端連接...')
+  console.log('測試後端連接...')
   try {
     // 嘗試一個簡單的請求來測試連接
     await servoApi.setAngle(90)
-    console.log('✅ 後端連接正常')
+    console.log('後端連接正常')
   } catch (error) {
-    console.error('❌ 後端連接失敗:', error)
-    console.log('💡 請確保後端服務器正在運行: python app.py')
+    console.error('後端連接失敗:', error)
+    console.log('請確保後端服務器正在運行: python app.py')
   }
 }
 
 onMounted(() => {
-  console.log('🚀 IoT 控制面板已加載')
+  console.log('IoT 控制面板已加載')
   
   // 動態獲取 API URL
   const hostname = window.location.hostname
@@ -250,15 +250,15 @@ onMounted(() => {
     ? `${window.location.protocol}//${hostname}:5000`
     : 'http://localhost:5000'
   
-  console.log(`🌐 API 基礎 URL: ${apiUrl}`)
-  console.log(`📍 當前訪問地址: ${window.location.href}`)
+  console.log(`API 基礎 URL: ${apiUrl}`)
+  console.log(`當前訪問地址: ${window.location.href}`)
   
   // 測試連接
   testConnection()
   
   // 初始化時設置默認值
-  debouncedServoChange(servoAngle.value)
-  debouncedLedChange(ledBrightness.value)
+  throttledServoChange(servoAngle.value)
+  throttledLedChange(ledBrightness.value)
 })
 </script>
 
